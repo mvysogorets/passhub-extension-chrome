@@ -1,14 +1,15 @@
 
-/*
+
 const windowClose = () => { consoleLog('xxx') };
 const consoleLog = console.log;
-*/
 
 
 
+
+/*
 const consoleLog = () => { };
 const windowClose = window.close;
-
+*/
 let activeTab = null;
 
 let frameResponded = 0;
@@ -71,7 +72,7 @@ function gotPaymentStatus(tab, frame, response) {
     paymentStatus = "payment page";   // card priority
   }
 
-  if (response == "not valid frame") {
+  if ((response == "not valid frame") || (response == "no inputs found")) {
     validFramesRemove(frame);
   } else {
     frameResponded++;
@@ -177,12 +178,22 @@ function notRegularPage(url) {
   document.getElementById('not-a-regular-page-url').innerText = url;
 }
 
-function installScript(tab, frame) {
+const INJECTION_TIMEOUT_MS = 200;
 
+// Rejects if the promise is not settled in time. The underlying operation
+// is not cancelled, its late result is just ignored.
+function withTimeout(promise, ms) {
+  let timerId;
+  const timeout = new Promise((_, reject) => {
+    timerId = setTimeout(() => reject(new Error(`timeout after ${ms} ms`)), ms);
+  });
+  return Promise.race([promise, timeout])
+    .finally(() => clearTimeout(timerId));
+}
+
+function installScript(tab, frame) {
   chrome.tabs.sendMessage(tab.id, { id: 'payment status' }, { frameId: frame.frameId })
     .then(response => {
-      consoleLog("got response");
-      consoleLog(response);
       // passkeyBridge.js is always present as a content script and has an onMessage
       // listener, so a missing autofill.js no longer rejects: it resolves with undefined.
       // Treat an empty response as "autofill.js is not loaded yet".
@@ -191,17 +202,20 @@ function installScript(tab, frame) {
       }
       gotPaymentStatus(tab, frame, response);
     })
-    .catch(err => {
+    .catch(err => {  // normal track: script not  loaded yet (first time the popup opens on the active page)
+      /*
       consoleLog(`catch69 frame: ${frame.frameId}`);
       consoleLog(err);
-
-      chrome.scripting.executeScript(
-        {
-          target: { tabId: tab.id, frameIds: [frame.frameId] },
-          files: ['autofill.js'],
-        })
+      */
+      withTimeout(
+        chrome.scripting.executeScript(
+          {
+            target: { tabId: tab.id, frameIds: [frame.frameId] },
+            files: ['autofill.js'],
+            injectImmediately: true,
+          }),
+        INJECTION_TIMEOUT_MS)
         .then(injectionResult => {
-
           chrome.tabs.sendMessage(tab.id, { id: 'payment status' }, { frameId: frame.frameId })
             .then(response => {
               gotPaymentStatus(tab, frame, response);
@@ -218,7 +232,7 @@ function installScript(tab, frame) {
           if (frame.frameId == 0) {
             notRegularPage(activeTab.url);
           }
-          gotPaymentStatus(tab, frame, { payment: "not valid frame" });
+          gotPaymentStatus(tab, frame, "not valid frame");
         })
     })
 }
@@ -1090,7 +1104,6 @@ chrome.storage.session.get(['passkeyChooserContext', 'passkeySelectContext'])
               notRegularPage(activeTab.url);
               return;
             }
-
             for (let frame of validFrames) {
               installScript(activeTab, frame)
             }

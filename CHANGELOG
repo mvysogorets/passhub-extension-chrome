@@ -1,7 +1,18 @@
+2026-11-30 
+    login/password autofill for semrush.com  
+    OTP autofill for ahref.com, Slack
+2026-11-28
+    OTP autofill for LinkedIn,  Auth0
+
 2026-11-22
-    Version 2.0.0 published: passkey recotrds added, register/authenticate with a passkey stored in the PassHub
+    Version 2.0.0 published: passkey records added, 
+        register/authenticate with a passkey stored in the PassHub
 
 2026-11-19 
     Improved bank card autofill
     Improved username and password field detection
     OTP autofill for Cisco Webex, hotspot, AWS, monday.com, asana, zoom
+
+
+
+TODO: semrush, delay before autofill when jumping from passhub tab
