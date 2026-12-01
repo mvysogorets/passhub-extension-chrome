@@ -1,6 +1,10 @@
+2026-12-1
+    OTP autofill for mixpanel.com
+
 2026-11-30 
     login/password autofill for semrush.com  
-    OTP autofill for ahref.com, Slack
+    OTP autofill for ahref.com, Slack, Calendly
+
 2026-11-28
     OTP autofill for LinkedIn,  Auth0
 
@@ -15,4 +19,4 @@
 
 
 
-TODO: semrush, delay before autofill when jumping from passhub tab
+TODO: delay before autofill when jumping from passhub tab

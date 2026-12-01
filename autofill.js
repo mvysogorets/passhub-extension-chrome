@@ -98,6 +98,10 @@ function isTotpCandidate(input) {
     return true;
   }
 
+  if ("placeholder" in input && input.placeholder.toLowerCase().search("e.g. 239467") != -1) {  //mixpanel.com
+    return true;
+  }
+
   if (input.hasAttribute('data-test-id')) {  // hubspot
     const value = input.getAttribute('data-test-id');
     if (value === 'two-factor-code-input') {
