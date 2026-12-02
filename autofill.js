@@ -47,11 +47,18 @@ function getSplitOtpGroup(input) {
   if (!input.parentElement || input.maxLength !== 1) {
     return null;
   }
-  const group = Array.from(input.parentElement.querySelectorAll('input')).filter(
+  let group = Array.from(input.parentElement.querySelectorAll('input')).filter(
     (i) => i.maxLength === 1 && ['text', 'tel', 'number', 'password'].includes(i.type.toLowerCase())
   );
   if (group.length < 4 || group.length > 10 || !group.includes(input)) {
-    return null;
+
+    group = Array.from(input.parentElement.parentElement.querySelectorAll('input'));
+    group = Array.from(input.parentElement.parentElement.querySelectorAll('input')).filter(
+      (i) => i.maxLength === 1 && ['text', 'tel', 'number', 'password'].includes(i.type.toLowerCase())
+    );
+    if (group.length < 4 || group.length > 10 || !group.includes(input)) {
+      return null;
+    }
   }
   const isNumeric = (i) =>
     i.inputMode === 'numeric' || /^\[0-9\]/.test(i.pattern || '') || i.type.toLowerCase() === 'number';
@@ -83,7 +90,15 @@ function isTotpCandidate(input) {
     return true;
   }
 
+  if (input.name.toLowerCase() === "pin") {  // linkedIn
+    return true;
+  }
+
   if ("placeholder" in input && input.placeholder.toLowerCase().search('enter code') != -1) {  //aws
+    return true;
+  }
+
+  if ("placeholder" in input && input.placeholder.toLowerCase().search("e.g. 239467") != -1) {  //mixpanel.com
     return true;
   }
 
@@ -242,12 +257,6 @@ function fillCredentials(loginData = null) {
         continue;
       }
 
-      if (("totp" in loginData) && isTotpCandidate(input)) {
-        setInputValue(input, loginData.totp);
-        otpInput = input;
-        return;
-      }
-
       if ("totp" in loginData) {
         const otpGroup = getSplitOtpGroup(input);
         if (otpGroup) {
@@ -256,6 +265,11 @@ function fillCredentials(loginData = null) {
             clearInterval(intervalID);
             intervalID = null;
           }
+          return;
+        }
+        if (isTotpCandidate(input)) {
+          setInputValue(input, loginData.totp);
+          otpInput = input;
           return;
         }
       }
@@ -435,8 +449,6 @@ function addressFieldsPresent() {
   const pattern = new RegExp(`^(?:(?:shipping|billing)\\s+)?(?:${autocompleteTokens.join('|')})$`, 'i');
   const elements = document.querySelectorAll('[autocomplete]');
 
-  consoleLog("address elements found");
-  consoleLog(elements);
   for (const element of elements) {
     if (pattern.test(element.getAttribute('autocomplete').trim())) {
       return element;
@@ -482,6 +494,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.id === "payment status") {
+
+    const inputCount = document.getElementsByTagName('input').length;
+    if (inputCount === 0) {
+      consoleLog('no inputs found');
+      sendResponse("no inputs found");
+      return;
+    }
 
     const cardDetected = cardFieldsPresent();
     const addressDetected = addressFieldsPresent();

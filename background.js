@@ -24,50 +24,6 @@ function logtime() {
 
 consoleLog(logtime() + 'passhub extension background start');
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-function waitForTabComplete(tabId) {
-  return new Promise(resolve => {
-    function listener(updatedTabId, changeInfo) {
-      if (updatedTabId === tabId && changeInfo.status === 'complete') {
-        chrome.tabs.onUpdated.removeListener(listener);
-        resolve();
-      }
-    }
-    chrome.tabs.onUpdated.addListener(listener);
-    chrome.tabs.get(tabId, tab => {
-      if (chrome.runtime.lastError) {
-        return;
-      }
-      if (tab && tab.status === 'complete') {
-        chrome.tabs.onUpdated.removeListener(listener);
-        resolve();
-      }
-    });
-  });
-}
-
-/* does not help
-async function sendMessageWithRetry(tabId, message, retries = 1, delayMs = 100) {
-  for (let attempt = 1; attempt <= retries; attempt++) {
-    try {
-      consoleLog("message sent");
-      return await chrome.tabs.sendMessage(tabId, message);
-    } catch (err) {
-      consoleLog("message send error");
-
-      if (attempt === retries) {
-        throw err;
-      }
-      await sleep(delayMs);
-    }
-  }
-}
-
-*/
-
 //messages from externally connectables (= passhub tab) 
 chrome.runtime.onMessageExternal.addListener((request, sender, sendResponse) => {
   consoleLog(`external message from passhub window/ request from ${sender.url}`);
@@ -168,13 +124,30 @@ chrome.runtime.onMessageExternal.addListener((request, sender, sendResponse) => 
   if (request.id == 'loginRequest') {
     // sent by passhub tab when user clicks on the URL link of password record, forward to the target URL
     sendResponse({ farewell: `goodbye ${request.id} ${farewellCount}` });
+    /*    
+        // wait till target page is fully read
+        chrome.tabs.create({ url: request.url }).then(tab => {
+          const listener = (tabId, info) => {
+            if (tabId === tab.id && info.status === 'complete') {
+              chrome.tabs.onUpdated.removeListener(listener);
+              chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['autofill.js'] })
+                .then(() => chrome.tabs.sendMessage(tab.id, request))
+                .then(response => consoleLog(response))
+                .catch(err => consoleLog(err));
+            }
+          };
+          chrome.tabs.onUpdated.addListener(listener);
+        })
+          .catch(err => {
+            consoleLog('catch 42');
+            consoleLog(err);
+          })
+    */
+
     chrome.tabs.create({ url: request.url })
-      .then(async tab => {
+      .then(tab => {
         consoleLog('tab created');
         consoleLog(tab);
-
-        await waitForTabComplete(tab.id);
-        await sleep(500);
 
         chrome.scripting.executeScript({
           target: { tabId: tab.id },
@@ -183,7 +156,6 @@ chrome.runtime.onMessageExternal.addListener((request, sender, sendResponse) => 
           .then((injectionResult) => {
             consoleLog('inJectionResult');
             consoleLog(injectionResult);
-            // sendMessageWithRetry(tab.id, request) not now
             chrome.tabs.sendMessage(tab.id, request)
               .then(response => {
                 consoleLog('bg got response from content script');
@@ -439,3 +411,4 @@ chrome.runtime.onInstalled.addListener(() => {
     }
   });
 })
+
