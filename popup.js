@@ -1,15 +1,12 @@
 
-
+/*
 const windowClose = () => { consoleLog('xxx') };
 const consoleLog = console.log;
+*/
 
-
-
-
-/*
 const consoleLog = () => { };
 const windowClose = window.close;
-*/
+
 let activeTab = null;
 
 let frameResponded = 0;

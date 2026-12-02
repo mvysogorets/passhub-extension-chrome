@@ -124,6 +124,26 @@ chrome.runtime.onMessageExternal.addListener((request, sender, sendResponse) => 
   if (request.id == 'loginRequest') {
     // sent by passhub tab when user clicks on the URL link of password record, forward to the target URL
     sendResponse({ farewell: `goodbye ${request.id} ${farewellCount}` });
+    /*    
+        // wait till target page is fully read
+        chrome.tabs.create({ url: request.url }).then(tab => {
+          const listener = (tabId, info) => {
+            if (tabId === tab.id && info.status === 'complete') {
+              chrome.tabs.onUpdated.removeListener(listener);
+              chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['autofill.js'] })
+                .then(() => chrome.tabs.sendMessage(tab.id, request))
+                .then(response => consoleLog(response))
+                .catch(err => consoleLog(err));
+            }
+          };
+          chrome.tabs.onUpdated.addListener(listener);
+        })
+          .catch(err => {
+            consoleLog('catch 42');
+            consoleLog(err);
+          })
+    */
+
     chrome.tabs.create({ url: request.url })
       .then(tab => {
         consoleLog('tab created');
