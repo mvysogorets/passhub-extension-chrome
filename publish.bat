@@ -10,11 +10,8 @@ copy background.js passhub-extension
 copy options.js passhub-extension
 copy options.html passhub-extension
 
-copy passhubBridge.js passhub-extension
-copy passhubPasskeyHandler.js passhub-extension
+copy passkeyBridge.js passhub-extension
 copy passkeyInterceptor.js passhub-extension
-copy passkeyPopup.js passhub-extension
-copy popup-bootstrap.js passhub-extension
 
 xcopy /i images passhub-extension\images
 xcopy /i fonts  passhub-extension\fonts
