@@ -102,6 +102,9 @@ function isTotpCandidate(input) {
     return true;
   }
 
+  if ((input.name.toLowerCase() === "tc") && (input.maxLength == 6)) { // salesforce
+    return true;
+  }
   if (input.hasAttribute('data-test-id')) {  // hubspot
     const value = input.getAttribute('data-test-id');
     if (value === 'two-factor-code-input') {
@@ -499,6 +502,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (inputCount === 0) {
       consoleLog('no inputs found');
       sendResponse("no inputs found");
+      return;
+    }
+
+    const inIframe = window !== window.top;
+    if (inIframe && (document.documentElement.clientWidth === 0 || document.documentElement.clientHeight === 0)) {
+      consoleLog('size 0');
+      sendResponse("size 0");
       return;
     }
 
