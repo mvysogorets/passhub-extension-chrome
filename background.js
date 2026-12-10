@@ -329,14 +329,17 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
-chrome.runtime.onMessage.addListener((popupMessage, sender, sendResponse) => {
 
-  if (popupMessage.id == "passkey-chooser-context") {
+// messages from extension components: popup or passkeyBridge
+
+chrome.runtime.onMessage.addListener((extensionMessage, sender, sendResponse) => {
+
+  if (extensionMessage.id == "passkey-chooser-context") {
     //message from passkeyBridge, just open popup with passkey page
-    consoleLog('background got message from passkeyBridge', popupMessage);
+    consoleLog('background got message from passkeyBridge', extensionMessage);
 
     if (sender.tab?.id !== undefined) {
-      pendingChoosers.set(popupMessage.data.requestId, { tabId: sender.tab.id, frameId: sender.frameId });
+      pendingChoosers.set(extensionMessage.data.requestId, { tabId: sender.tab.id, frameId: sender.frameId });
     }
 
     chrome.storage.session.get("passhub")
@@ -345,13 +348,17 @@ chrome.runtime.onMessage.addListener((popupMessage, sender, sendResponse) => {
         if (passhubWindow?.passhub && passhubWindow.passhub.version < 3) {
           sendToPasskeyInterceptor({
             id: 'passkey-chooser-result',
-            requestId: popupMessage.data.requestId,
+            requestId: extensionMessage.data.requestId,
             choice: 'system'
           });
           return;
         }
 
-        chrome.storage.session.set({ passkeyChooserContext: popupMessage.data })
+        if (passhubWindow?.passhub?.peer?.tab?.url) {
+          extensionMessage.server = passhubWindow?.passhub?.peer?.tab?.url;
+        }
+
+        chrome.storage.session.set({ passkeyChooserContext: extensionMessage })
           .then(() => chrome.action.openPopup({ windowId: sender.tab?.windowId }))
           .catch(err => {
             // Window has no toolbar (popup/app/devtools window): use a standalone window.
@@ -373,11 +380,11 @@ chrome.runtime.onMessage.addListener((popupMessage, sender, sendResponse) => {
   }
 
   consoleLog("bg got (popup) message");
-  consoleLog(popupMessage);
+  consoleLog(extensionMessage);
 
   sendResponse({ status: 'wait' });
 
-  sendToPassHub(popupMessage)
+  sendToPassHub(extensionMessage)
     .then(result => {
       if (result != "Ok") {
         //        chrome.storage.session.remove("passhub");

@@ -421,7 +421,9 @@ function renderFoundEntry(entryData, row) {
 
     const copyCcExp = document.createElement('div');
     const card = entryData.card;
-    copyCcExp.innerHTML = `<span>Copy Exp. Date ${card[5]}/${card[6].slice(-2)}</span>`;
+    const copyCcExpSpan = document.createElement('span');
+    copyCcExpSpan.textContent = `Copy Exp. Date ${card[5]}/${card[6].slice(-2)}`;
+    copyCcExp.append(copyCcExpSpan);
 
     copyCcExp.addEventListener('click', (ev) => {
       copyDivEntryClick(ev, 'cc-exp');
@@ -557,12 +559,18 @@ function renderFoundEntry(entryData, row) {
     const totpValue = document.createElement('div');
     totpValue.setAttribute("title", "Copy one-time code");
 
-    totpValue.innerHTML = `<code class="totp-value">${entryData.totp}
-            <div class="copied" >
-              <div>Copied &#10003;</div>
-            </div>
-          </code>`
-      ;
+    const totpCode = document.createElement('code');
+    totpCode.setAttribute('class', 'totp-value');
+    totpCode.appendChild(document.createTextNode(entryData.totp));
+
+    const copiedDiv = document.createElement('div');
+    copiedDiv.setAttribute('class', 'copied');
+    const copiedLabel = document.createElement('div');
+    copiedLabel.textContent = 'Copied \u2713';
+    copiedDiv.appendChild(copiedLabel);
+    totpCode.appendChild(copiedDiv);
+
+    totpValue.appendChild(totpCode);
 
     totpValue.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -817,7 +825,7 @@ function showPage(pageSelector) {
 // Populates and shows the passkey chooser page using the context the background
 // script stashed in chrome.storage.session (see passkey-chooser-context handling
 // in background.js), then shows it instead of the regular lookup flow.
-function showPasskeyChooserPage(context) {
+function showPasskeyChooserPage(message) {
   // document.body.classList.add('passkey-view');
   /*
     document.querySelector('#address').style.display = 'none';
@@ -827,9 +835,10 @@ function showPasskeyChooserPage(context) {
 
   // setServerName();
 
-  consoleLog('showPasskeyChooserPage got', context);
+  console.log('showPasskeyChooserPage got', message);
 
 
+  const context = message.data;
   const mode = context.mode;
   const publicKey = context.options.publicKey || {};
   consoleLog('showPasskeyChooserPage publicKey', publicKey);
@@ -879,6 +888,14 @@ function showPasskeyChooserPage(context) {
   document.querySelector('#passkey-passhub').addEventListener('click', () => choose('passhub'));
   document.querySelector('#passkey-system').addEventListener('click', () => choose('system'));
   document.querySelector('#passkey-cancel').addEventListener('click', () => choose('cancel'));
+
+  if (message.server) {
+    try {
+      setServerName(new URL(message.server).hostname);
+    } catch (err) {
+      consoleLog(err);
+    }
+  }
 
   showPage(".passkey-page");
 }
