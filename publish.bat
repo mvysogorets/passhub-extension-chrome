@@ -15,4 +15,7 @@ copy passkeyInterceptor.js passhub-extension
 
 xcopy /i images passhub-extension\images
 xcopy /i fonts  passhub-extension\fonts
-tar -acf  passhub-extension.zip passhub-extension
+
+for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "(Get-Content manifest.json | ConvertFrom-Json).version"`) do set VERSION=%%v
+
+tar -acf  passhub-extension-%VERSION%.zip passhub-extension
