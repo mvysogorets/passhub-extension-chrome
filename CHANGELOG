@@ -1,3 +1,13 @@
+2026-12-9
+     - show passhub hostname on the extension passkey pages
+     - implement hubspot OTP autofill
+  
+2026-12-8 
+     - OTP autofill for salesforce.com 
+     - sanitazing innerHTML in popup.js
+     - zero-size iframes (hence invisible) are ignored 
+  
+
 2026-12-1
     OTP autofill for mixpanel.com
 
