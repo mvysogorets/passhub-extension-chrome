@@ -1,15 +1,15 @@
 'use strict';
 
 
-// const consoleLog = console.log;
-const consoleLog = () => { };
+const consoleLog = console.log;
+// const consoleLog = () => { };
 
 
 // Runs in the isolated world, where chrome.runtime is available, and hands the
 // extension's base URL to the MAIN-world passkey interceptor (passkeyInterceptor.js)
 // via the shared DOM, since MAIN-world scripts has no chrome.* API access.
 
-// Receives the passkey options and page URL from showPasskeyChooser (MAIN world).
+// Receives the passkey options and origin (window.locatin.origin) from showPasskeyChooser (MAIN world).
 window.addEventListener('message', async (event) => {
 
   if (event.source !== window) return;

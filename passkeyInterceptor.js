@@ -3,8 +3,8 @@
 
 (function () {
 
-  // const consoleLog = console.log;
-  const consoleLog = () => { };
+  const consoleLog = console.log;
+  // const consoleLog = () => { };
 
 
   const originalCreate = navigator.credentials.create.bind(navigator.credentials);
@@ -19,6 +19,8 @@
       return originalCreate(options);
     }
 
+    consoleLog('Interceptor create() arg ', options);
+
     const publicKey = options.publicKey;
     const siteName = publicKey.rp?.name || publicKey.rp?.id || window.location.hostname;
     const userName = publicKey.user?.name || '';
@@ -26,7 +28,6 @@
     // JSON/clone-safe copy for PassHub: no AbortSignal, binary fields -> base64url.
     // `options` itself stays untouched so originalCreate(options) still works.
     const serializedOptions = {
-      origin: window.location.origin,
       publicKey: {
         rp: publicKey.rp ? { id: publicKey.rp.id, name: publicKey.rp.name } : undefined,
         user: publicKey.user ? {
@@ -53,21 +54,24 @@
       throw new DOMException(`PassHub: ${response.error || 'passkey creation failed'}`, 'NotAllowedError');
     }
     if (response?.id === 'passkey-create-response') {
+
       const r = response.response;
       const clientDataJSON = base64ToArrayBuffer(r.response.clientDataJSON);
       const attestationObject = base64ToArrayBuffer(r.response.attestationObject);
       const id = normalizeBase64Url(r.id);
-      const authenticatorData = r.response.authenticatorData ? base64ToArrayBuffer(r.response.authenticatorData) : null;
-      const publicKey = r.response.publicKey ? base64ToArrayBuffer(r.response.publicKey) : null;
-      const publicKeyAlgorithm = r.response.publicKeyAlgorithm ?? -7;
+
+
+      const { authenticatorData, publicKey, publicKeyAlgorithm } = extractAuthData(attestationObject);
       // PublicKeyCredential look-alike: libraries (e.g. simplewebauthn) call its methods
-      return {
+
+      const responseToCreateRequest = {
         id,
         rawId: base64ToArrayBuffer(r.rawId),
         type: 'public-key',
         authenticatorAttachment: 'platform',
         getClientExtensionResults() {
-          return { credProps: { rk: true } };
+          //          return { credProps: { rk: true } };
+          return {}
         },
         toJSON() {
           return {
@@ -75,13 +79,14 @@
             rawId: id,
             type: 'public-key',
             authenticatorAttachment: 'platform',
-            clientExtensionResults: { credProps: { rk: true } },
+            clientExtensionResults: {},
+            //            clientExtensionResults: { credProps: { rk: true } },
             response: {
               clientDataJSON: normalizeBase64Url(r.response.clientDataJSON),
               attestationObject: normalizeBase64Url(r.response.attestationObject),
               transports: ['internal'],
-              authenticatorData: r.response.authenticatorData ? normalizeBase64Url(r.response.authenticatorData) : undefined,
-              publicKey: r.response.publicKey ? normalizeBase64Url(r.response.publicKey) : undefined,
+              authenticatorData: normalizeBase64Url(arrayBufferToBase64(authenticatorData)),
+              publicKey: publicKey ? normalizeBase64Url(arrayBufferToBase64(publicKey)) : undefined,
               publicKeyAlgorithm
             }
           };
@@ -90,20 +95,30 @@
           clientDataJSON,
           attestationObject,
           getTransports() {
+            consoleLog('getTransportsa() called')
             return ['internal'];
           },
           getAuthenticatorData() {
+            consoleLog('getAuthenticatorData() called')
             return authenticatorData;
           },
           getPublicKey() {
+            consoleLog('getPublicKey() called')
             return publicKey;
           },
           getPublicKeyAlgorithm() {
+            consoleLog('getPublicAlgorithm() called')
             return publicKeyAlgorithm;
+          },
+          getClientExtensionResults() {
+            consoleLog('getClientExtensionResults() called')
+            return {}; // no extensions
           }
         }
       };
+      return responseToCreateRequest;
     }
+
     if (response === 'system') {
       return originalCreate(options);
     }
@@ -118,22 +133,28 @@
     if (response === 'rp.id error') {
       throw new DOMException('Wrong request: illegal rp.Id', 'NotAllowedError');
     }
+    throw new DOMException(`${error.message}`, 'NotAllowedError');
 
-    try {
 
-      if (response && response.credential) {
-        return reconstructCredential(response.credential, 'create');
-      } else if (response && response.useSystem) {
-        return originalCreate(options);
-      } else if (response && response.error) {
-        throw responseToError(response);
-      } else {
-        throw new DOMException('PassHub: passkey creation failed', 'NotAllowedError');
-      }
-    } catch (error) {
-      console.error('PassHub passkey creation failed:', error);
-      throw new DOMException(`${error.message}`, 'NotAllowedError');
-    }
+
+
+    /*
+        try {
+    
+          if (response && response.credential) {
+            return reconstructCredential(response.credential, 'create');
+          } else if (response && response.useSystem) {
+            return originalCreate(options);
+          } else if (response && response.error) {
+            throw responseToError(response);
+          } else {
+            throw new DOMException('PassHub: passkey creation failed', 'NotAllowedError');
+          }
+        } catch (error) {
+          console.error('PassHub passkey creation failed:', error);
+          throw new DOMException(`${error.message}`, 'NotAllowedError');
+        }
+    */
   };
 
   /**
@@ -151,12 +172,12 @@
       return originalGet(options);
     }
 
+    consoleLog('Interceptor get() arg ', options);
     const publicKey = options.publicKey;
     const siteName = publicKey.rpId || window.location.hostname;
 
     // JSON-safe copy for PassHub (binary fields -> base64url); `options` stays intact for originalGet
     const serializedOptions = {
-      origin: window.location.origin,
       publicKey: {
         rpId: publicKey.rpId,
         challenge: arrayBufferToBase64(publicKey.challenge),
@@ -184,11 +205,82 @@
     // PassHub answered: { id: 'passkey-get-response', assertion | error }
     if (choice?.id === 'passkey-get-response') {
       if (choice.assertion) {
-        return reconstructCredential(choice.assertion, 'get', {
-          challenge: serializedOptions.publicKey.challenge,
-          allowCredentials: serializedOptions.publicKey.allowCredentials
-        });
+        const assertion = choice.assertion;
+        /*        
+                const challenge = serializedOptions.publicKey.challenge;
+                const allowCredentials = serializedOptions.publicKey.allowCredentials
+        */
+
+
+        const authenticatorData = new Uint8Array(base64ToArrayBuffer(assertion.authenticatorData));
+        /*        
+                const clientData = JSON.parse(new TextDecoder().decode(base64ToArrayBuffer(assertion.clientDataJSON)));
+        
+                const flags = authenticatorData[32];
+                const credentialId = normalizeBase64Url(assertion.credentialId);
+        */
+        // const allowedIds = (options.publicKey.allowCredentials || []).map(credential => normalizeBase64Url(credential.id));
+        const userHandle = options?.publicKey?.allowCredentials?.length || !assertion.userHandle ? null : base64ToArrayBuffer(assertion.userHandle);
+
+        /*        
+                const credentialJson = {
+                  id: credentialId,
+                  rawId: credentialId,
+                  response: {
+                    clientDataJSON: normalizeBase64Url(assertion.clientDataJSON),
+                    authenticatorData: normalizeBase64Url(assertion.authenticatorData),
+                    signature: normalizeBase64Url(assertion.signature),
+                    userHandle: userHandle ? arrayBufferToBase64(userHandle) : null
+                  },
+                  authenticatorAttachment: "platform",
+                  clientExtensionResults: {},
+                  type: 'public-key'
+                };
+        */
+
+        const credentialIdString = normalizeBase64Url(assertion.credentialId);
+        return {
+          id: credentialIdString,
+          rawId: base64ToArrayBuffer(normalizeBase64Url(assertion.credentialId)),
+          type: 'public-key',
+          authenticatorAttachment: "platform",
+          getClientExtensionResults() {
+            return {};
+          },
+          toJSON() {
+            return {
+              id: credentialIdString,
+              rawId: credentialIdString,
+              response: {
+                clientDataJSON: normalizeBase64Url(assertion.clientDataJSON),
+                authenticatorData: normalizeBase64Url(assertion.authenticatorData),
+                signature: normalizeBase64Url(assertion.signature),
+                userHandle: userHandle ? arrayBufferToBase64(userHandle) : null
+              },
+              authenticatorAttachment: "platform",
+              clientExtensionResults: {},
+              type: 'public-key'
+            }
+          },
+          response: {
+            authenticatorData: authenticatorData.buffer,
+            clientDataJSON: base64ToArrayBuffer(assertion.clientDataJSON),
+            signature: base64ToArrayBuffer(assertion.signature),
+            userHandle
+          }
+        };
+
+        /*        
+        
+                return reconstructCredential(choice.assertion, 'get', {
+                  challenge: serializedOptions.publicKey.challenge,
+                  allowCredentials: serializedOptions.publicKey.allowCredentials
+                });
+        */
       }
+
+
+
       throw new DOMException(`PassHub: ${choice.error || 'passkey authentication failed'}`, 'NotAllowedError');
     }
 
@@ -228,7 +320,7 @@
         mode,
         //        passkey: serializePasskeyOptions(options?.publicKey),
         options,
-        url: window.location.href
+        origin: window.location.origin
       }, '*');
 
       /*
@@ -331,27 +423,106 @@
     */
   }
 
+  // attestationObject is a CBOR map {fmt, attStmt, authData}. Returns the authData bytes, the
+  // credential public key in SubjectPublicKeyInfo (DER) form and its COSE algorithm.
+  // Binary values are ArrayBuffers; publicKey is null for algorithms other than ES256 and RS256.
+  function extractAuthData(attestationObject) {
+    // CBOR text string "authData": head 0x68 (text, length 8) and the characters
+    const key = [0x68, ...new TextEncoder().encode('authData')];
+    const start = attestationObject.findIndex((_, i) => key.every((b, j) => attestationObject[i + j] === b));
+    if (start < 0) throw new DOMException('PassHub: authData missing in attestationObject', 'NotAllowedError');
+    const authData = decodeCbor(attestationObject, start + key.length).value;
+
+    // authData: rpIdHash (32), flags (1), counter (4), aaguid (16), credential id length (2),
+    // credential id, COSE public key
+    const credentialIdLength = (authData[53] << 8) | authData[54];
+    const coseKey = decodeCbor(authData, 55 + credentialIdLength).value;
+    const publicKeyAlgorithm = coseKey.get(3);
+
+    return {
+      // slice() copies, so the buffer holds authData only
+      authenticatorData: authData.slice().buffer,
+      publicKey: coseToSpki(coseKey),
+      publicKeyAlgorithm
+    };
+  }
+
+  // Minimal CBOR decoder for the types used here: integers, byte strings and maps.
+  function decodeCbor(bytes, offset) {
+    const head = bytes[offset++];
+    const majorType = head >> 5;
+    let argument = head & 0x1f;
+    if (argument > 25) throw new DOMException('PassHub: unsupported CBOR value', 'NotAllowedError');
+    if (argument === 24) {
+      argument = bytes[offset++];
+    } else if (argument === 25) {
+      argument = (bytes[offset++] << 8) | bytes[offset++];
+    }
+
+    if (majorType === 0) return { value: argument, offset };
+    if (majorType === 1) return { value: -1 - argument, offset };
+    if (majorType === 2) return { value: bytes.subarray(offset, offset + argument), offset: offset + argument };
+    if (majorType === 5) {
+      const map = new Map();
+      for (let i = 0; i < argument; i++) {
+        const k = decodeCbor(bytes, offset);
+        const v = decodeCbor(bytes, k.offset);
+        map.set(k.value, v.value);
+        offset = v.offset;
+      }
+      return { value: map, offset };
+    }
+    throw new DOMException('PassHub: unsupported CBOR value', 'NotAllowedError');
+  }
+
+  // COSE_Key -> SubjectPublicKeyInfo, the format getPublicKey() has to return
+  function coseToSpki(coseKey) {
+    const algorithm = coseKey.get(3);
+
+    if (algorithm === -7) { // ES256: fixed P-256 header, then the uncompressed point 04 || x || y
+      const header = Uint8Array.fromHex('3059301306072a8648ce3d020106082a8648ce3d03010703420004');
+      return new Uint8Array([...header, ...coseKey.get(-2), ...coseKey.get(-3)]).buffer;
+    }
+
+    if (algorithm === -257) { // RS256
+      const der = (tag, content) => {
+        const n = content.length;
+        const length = n < 128 ? [n] : n < 256 ? [0x81, n] : [0x82, n >> 8, n & 0xff];
+        return [tag, ...length, ...content];
+      };
+      // INTEGER is signed: a leading zero keeps a value with the high bit set positive
+      const integer = value => der(0x02, value[0] & 0x80 ? [0, ...value] : [...value]);
+      const rsaEncryption = Uint8Array.fromHex('300d06092a864886f70d0101010500');
+      const rsaKey = der(0x30, [...integer(coseKey.get(-1)), ...integer(coseKey.get(-2))]);
+      return new Uint8Array(der(0x30, [...rsaEncryption, ...der(0x03, [0, ...rsaKey])])).buffer;
+    }
+
+    return null;
+  }
+
   function normalizeBase64Url(base64) {
     return base64
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
       .replace(/=+$/, '');
   }
-
-  function responseToError(response) {
-    if (response.errorName === 'SecurityError' ||
-      response.errorName === 'NotSupportedError' ||
-      response.errorName === 'InvalidStateError') {
-      return new DOMException(response.error, response.errorName);
+  /*
+    function responseToError(response) {
+      if (response.errorName === 'SecurityError' ||
+        response.errorName === 'NotSupportedError' ||
+        response.errorName === 'InvalidStateError') {
+        return new DOMException(response.error, response.errorName);
+      }
+      if (response.errorName === 'TypeError') {
+        return new TypeError(response.error);
+      }
+      return new Error(response.error);
     }
-    if (response.errorName === 'TypeError') {
-      return new TypeError(response.error);
-    }
-    return new Error(response.error);
-  }
+  */
 
   function reconstructCredential(data, type, request = {}) {
     if (type === 'create') {
+      /*
       // PublicKeyCredential for registration.
       return {
         id: normalizeBase64Url(data.credentialId),
@@ -369,6 +540,7 @@
           }
         }
       };
+      */
     } else {
       // PublicKeyCredential for authentication.
       const authenticatorData = new Uint8Array(base64ToArrayBuffer(data.authenticatorData));
@@ -388,7 +560,7 @@
           signature: normalizeBase64Url(data.signature),
           userHandle: userHandle ? arrayBufferToBase64(userHandle) : null
         },
-        authenticatorAttachment: null,
+        authenticatorAttachment: "platform",
         clientExtensionResults: {},
         type: 'public-key'
       };
@@ -396,7 +568,7 @@
         id: credentialId,
         rawId: base64ToArrayBuffer(data.credentialId),
         type: 'public-key',
-        authenticatorAttachment: null,
+        authenticatorAttachment: "platform",
         getClientExtensionResults() {
           return {};
         },
