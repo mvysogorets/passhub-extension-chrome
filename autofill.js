@@ -476,6 +476,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   consoleLog(sender.tab ?
     "from a content script:" + sender.tab.url :
     "from the extension");
+
+  if ((message.id === "passkey-create-response") || (message.id === "passkey-get-response")) {
+    consoleLog("autofill: ignored");
+    return;
+  }
+
   if (message.id === "loginRequest") {
     initFillCredentials();
 

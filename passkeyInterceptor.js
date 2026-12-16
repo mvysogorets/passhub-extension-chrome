@@ -73,24 +73,27 @@
           //          return { credProps: { rk: true } };
           return {}
         },
-        toJSON() {
-          return {
-            id,
-            rawId: id,
-            type: 'public-key',
-            authenticatorAttachment: 'platform',
-            clientExtensionResults: {},
-            //            clientExtensionResults: { credProps: { rk: true } },
-            response: {
-              clientDataJSON: normalizeBase64Url(r.response.clientDataJSON),
-              attestationObject: normalizeBase64Url(r.response.attestationObject),
-              transports: ['internal'],
-              authenticatorData: normalizeBase64Url(arrayBufferToBase64(authenticatorData)),
-              publicKey: publicKey ? normalizeBase64Url(arrayBufferToBase64(publicKey)) : undefined,
-              publicKeyAlgorithm
-            }
-          };
-        },
+        /*        
+                toJSON() {
+                  return {
+                    id,
+                    rawId: id,
+                    type: 'public-key',
+                    authenticatorAttachment: 'platform',
+                    clientExtensionResults: {},
+                    //            clientExtensionResults: { credProps: { rk: true } },
+                    response: {
+                      clientDataJSON: normalizeBase64Url(r.response.clientDataJSON),
+                      attestationObject: normalizeBase64Url(r.response.attestationObject),
+                      transports: ['internal'],
+                      authenticatorData: normalizeBase64Url(arrayBufferToBase64(authenticatorData)),
+                      publicKey: publicKey ? normalizeBase64Url(arrayBufferToBase64(publicKey)) : undefined,
+                      publicKeyAlgorithm
+                    }
+                  };
+                },
+        */
+
         response: {
           clientDataJSON,
           attestationObject,
@@ -116,6 +119,7 @@
           }
         }
       };
+      console.log('responseToCreateRequest', responseToCreateRequest);
       return responseToCreateRequest;
     }
 
@@ -133,28 +137,8 @@
     if (response === 'rp.id error') {
       throw new DOMException('Wrong request: illegal rp.Id', 'NotAllowedError');
     }
-    throw new DOMException(`${error.message}`, 'NotAllowedError');
+    throw new DOMException('137', 'NotAllowedError');
 
-
-
-
-    /*
-        try {
-    
-          if (response && response.credential) {
-            return reconstructCredential(response.credential, 'create');
-          } else if (response && response.useSystem) {
-            return originalCreate(options);
-          } else if (response && response.error) {
-            throw responseToError(response);
-          } else {
-            throw new DOMException('PassHub: passkey creation failed', 'NotAllowedError');
-          }
-        } catch (error) {
-          console.error('PassHub passkey creation failed:', error);
-          throw new DOMException(`${error.message}`, 'NotAllowedError');
-        }
-    */
   };
 
   /**
@@ -239,7 +223,8 @@
         */
 
         const credentialIdString = normalizeBase64Url(assertion.credentialId);
-        return {
+
+        const getResponse = {
           id: credentialIdString,
           rawId: base64ToArrayBuffer(normalizeBase64Url(assertion.credentialId)),
           type: 'public-key',
@@ -270,22 +255,53 @@
           }
         };
 
-        /*        
-        
-                return reconstructCredential(choice.assertion, 'get', {
-                  challenge: serializedOptions.publicKey.challenge,
-                  allowCredentials: serializedOptions.publicKey.allowCredentials
-                });
-        */
+        console.log('getResponse', getResponse);
+        return getResponse;
       }
-
-
-
-      throw new DOMException(`PassHub: ${choice.error || 'passkey authentication failed'}`, 'NotAllowedError');
+      /*        
+                id: credentialIdString,
+                rawId: base64ToArrayBuffer(normalizeBase64Url(assertion.credentialId)),
+                type: 'public-key',
+                authenticatorAttachment: "platform",
+                getClientExtensionResults() {
+                  return {};
+                },
+                toJSON() {
+                  return {
+                    id: credentialIdString,
+                    rawId: credentialIdString,
+                    response: {
+                      clientDataJSON: normalizeBase64Url(assertion.clientDataJSON),
+                      authenticatorData: normalizeBase64Url(assertion.authenticatorData),
+                      signature: normalizeBase64Url(assertion.signature),
+                      userHandle: userHandle ? arrayBufferToBase64(userHandle) : null
+                    },
+                    authenticatorAttachment: "platform",
+                    clientExtensionResults: {},
+                    type: 'public-key'
+                  }
+                },
+                response: {
+                  authenticatorData: authenticatorData.buffer,
+                  clientDataJSON: base64ToArrayBuffer(assertion.clientDataJSON),
+                  signature: base64ToArrayBuffer(assertion.signature),
+                  userHandle
+                }
+              };
+      */
+      /*        
+      
+              return reconstructCredential(choice.assertion, 'get', {
+                challenge: serializedOptions.publicKey.challenge,
+                allowCredentials: serializedOptions.publicKey.allowCredentials
+              });
+      */
     }
 
-    throw new DOMException('PassHub: passkey authentication failed', 'NotAllowedError');
-  };
+
+
+    throw new DOMException(`PassHub: ${choice.error || 'passkey authentication failed'}`, 'NotAllowedError');
+  }
 
   /**
   * Returns Promise<'passhub' | 'system' | 'cancel' | 'dismissed'>;
@@ -400,13 +416,13 @@
       binary += String.fromCharCode(bytes[i]);
     }
     return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-*/
+  */
   }
 
 
   function base64ToArrayBuffer(base64string) {
 
-    return Uint8Array.fromBase64(base64string, { alphabet: "base64url" })
+    return Uint8Array.fromBase64(base64string, { alphabet: "base64url" }).buffer;
     /*
     
         // Restore padding.
@@ -429,9 +445,10 @@
   function extractAuthData(attestationObject) {
     // CBOR text string "authData": head 0x68 (text, length 8) and the characters
     const key = [0x68, ...new TextEncoder().encode('authData')];
-    const start = attestationObject.findIndex((_, i) => key.every((b, j) => attestationObject[i + j] === b));
+    const bytes = new Uint8Array(attestationObject);
+    const start = bytes.findIndex((_, i) => key.every((b, j) => bytes[i + j] === b));
     if (start < 0) throw new DOMException('PassHub: authData missing in attestationObject', 'NotAllowedError');
-    const authData = decodeCbor(attestationObject, start + key.length).value;
+    const authData = decodeCbor(bytes, start + key.length).value;
 
     // authData: rpIdHash (32), flags (1), counter (4), aaguid (16), credential id length (2),
     // credential id, COSE public key
