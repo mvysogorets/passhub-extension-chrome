@@ -969,6 +969,12 @@ function showPasskeySelectPage(context) {
     showPage('.passkey-select-page');
     return;
   }
+
+  if (context.candidates.length == 0) {
+    document.querySelector('.passkey-select-page .passkey-heading').textContent =
+      'No suitable passkey found';
+  }
+
   for (const c of context.candidates || []) {
     const button = document.createElement('button');
     button.type = 'button';
