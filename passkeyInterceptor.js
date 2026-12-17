@@ -117,7 +117,7 @@
           }
         }
       };
-      console.log('responseToCreateRequest', responseToCreateRequest);
+      consoleLog('responseToCreateRequest', responseToCreateRequest);
       return responseToCreateRequest;
     }
 
@@ -253,7 +253,7 @@
           }
         };
 
-        console.log('getResponse', getResponse);
+        consoleLog('getResponse', getResponse);
         return getResponse;
       }
       /*        
