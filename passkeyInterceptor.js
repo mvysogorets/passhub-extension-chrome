@@ -3,14 +3,12 @@
 
 (function () {
 
-  const consoleLog = console.log;
-  // const consoleLog = () => { };
+  // const consoleLog = console.log;
+  const consoleLog = () => { };
 
 
   const originalCreate = navigator.credentials.create.bind(navigator.credentials);
   const originalGet = navigator.credentials.get.bind(navigator.credentials);
-
-  consoleLog("Hello 576");
 
   navigator.credentials.create = async function (options) {
     consoleLog('PassHub: Intercepted credentials.create', options);

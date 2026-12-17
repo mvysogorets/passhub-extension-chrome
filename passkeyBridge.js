@@ -1,8 +1,9 @@
 'use strict';
 
 
-const consoleLog = console.log;
-// const consoleLog = () => { };
+// const consoleLog = console.log;
+
+const consoleLog = () => { };
 
 
 // Runs in the isolated world, where chrome.runtime is available, and hands the
@@ -17,14 +18,13 @@ window.addEventListener('message', async (event) => {
 
   consoleLog('bridge got message', event.data);
 
-  //  const { requestId, mode, passkey, url } = event.data;
   try {
     let response = await chrome.runtime.sendMessage({
       id: 'passkey-chooser-context',
       data: event.data
     });
-    consoleLog('29 response is');
-    consoleLog(response);
+
+    consoleLog('29 response is', response);
   } catch (error) {
     consoleLog('PassHub relay: chooser context not delivered', error);
   }
