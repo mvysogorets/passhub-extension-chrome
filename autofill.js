@@ -90,6 +90,10 @@ function isTotpCandidate(input) {
     return true;
   }
 
+  if ((input.name.toLowerCase() == "twofactor_token") && (input.inputMode == "numeric")) {  // cloudflare
+    return true;
+  }
+
   if (input.name.toLowerCase() === "pin") {  // linkedIn
     return true;
   }
