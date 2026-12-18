@@ -432,6 +432,10 @@ body.passkey-view main {
 .passkey-cancel:hover {
   color: #1b1b26;
 }
+#passkey-error-text {
+  overflow-wrap: anywhere;
+}
+
 .passkey-select-page {
   padding: 8px 16px;
 }

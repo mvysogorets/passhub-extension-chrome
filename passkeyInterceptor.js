@@ -3,8 +3,8 @@
 
 (function () {
 
-  // const consoleLog = console.log;
-  const consoleLog = () => { };
+  const consoleLog = console.log;
+  // const consoleLog = () => { };
 
 
   const originalCreate = navigator.credentials.create.bind(navigator.credentials);
@@ -68,8 +68,9 @@
         type: 'public-key',
         authenticatorAttachment: 'platform',
         getClientExtensionResults() {
-          //          return { credProps: { rk: true } };
-          return {}
+          // return options.publicKey.extensions?.credProps ? { credProps: { rk: true } } : {};   
+          consoleLog('getClientExtensionResults() called')
+          return { credProps: { rk: true } };
         },
         /*        
                 toJSON() {
@@ -96,7 +97,7 @@
           clientDataJSON,
           attestationObject,
           getTransports() {
-            consoleLog('getTransportsa() called')
+            consoleLog('getTransport() called')
             return ['internal'];
           },
           getAuthenticatorData() {
@@ -111,10 +112,6 @@
             consoleLog('getPublicAlgorithm() called')
             return publicKeyAlgorithm;
           },
-          getClientExtensionResults() {
-            consoleLog('getClientExtensionResults() called')
-            return {}; // no extensions
-          }
         }
       };
       consoleLog('responseToCreateRequest', responseToCreateRequest);
@@ -404,17 +401,18 @@
 
 
   function arrayBufferToBase64(buffer) {
+    /*
+        const uint8Array = new Uint8Array(buffer);
+        return uint8Array.toBase64({ alphabet: "base64url" });
+    */
+    const bytes = new Uint8Array(buffer);
 
-    const uint8Array = new Uint8Array(buffer);
-    return uint8Array.toBase64({ alphabet: "base64url" });
-
-    /*    
     let binary = '';
     for (let i = 0; i < bytes.length; i++) {
       binary += String.fromCharCode(bytes[i]);
     }
     return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-  */
+
   }
 
 
