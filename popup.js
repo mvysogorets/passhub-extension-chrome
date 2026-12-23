@@ -1,8 +1,8 @@
 
-/*
-const windowClose = () => { consoleLog('xxx') };
-const consoleLog = console.log;
-*/
+
+// const windowClose = () => { consoleLog('xxx') };
+// const consoleLog = console.log;
+
 
 const consoleLog = () => { };
 const windowClose = window.close;
@@ -999,6 +999,21 @@ function showPasskeySelectPage(context) {
   showPage('.passkey-select-page');
 }
 
+// PassHub reported an error. Background holds the answer to the page until this popup
+// closes, which it learns from the port's disconnect.
+let passkeyErrorPort = null;
+
+function showPasskeyErrorPage(context) {
+  if (!passkeyErrorPort) {
+    passkeyErrorPort = chrome.runtime.connect({ name: 'passkey-error' });
+    // messages keep the background service worker, which holds the answer, alive
+    setInterval(() => passkeyErrorPort.postMessage({ id: 'keep-alive' }), 20000);
+  }
+  document.querySelector('#passkey-error-text').textContent = context.error;
+  document.querySelector('#passkey-error-close').onclick = () => window.close();
+  showPage('.passkey-error-page');
+}
+
 function activatePassHubDocTab() {
   const manifest = chrome.runtime.getManifest();
   const urlList = manifest.externally_connectable.matches;
@@ -1058,6 +1073,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return;
   }
 
+  if (request.id === "passkey-error") {
+    sendResponse({ response: 'Bye' });
+    showPasskeyErrorPage(request.context);
+    return;
+  }
+
   if (request.id === "not connected") {
     sendResponse({ response: 'Bye' })
     notConnected();
@@ -1072,8 +1093,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
 // If background.js stashed a passkey chooser context (see "passkey-chooser-context"
 // in background.js), show the passkey page instead of running the regular lookup flow.
-chrome.storage.session.get(['passkeyChooserContext', 'passkeySelectContext'])
-  .then(({ passkeyChooserContext, passkeySelectContext }) => {
+chrome.storage.session.get(['passkeyChooserContext', 'passkeySelectContext', 'passkeyErrorContext'])
+  .then(({ passkeyChooserContext, passkeySelectContext, passkeyErrorContext }) => {
+    if (passkeyErrorContext) {
+      chrome.storage.session.remove('passkeyErrorContext');
+      showPasskeyErrorPage(passkeyErrorContext);
+      return;
+    }
     if (passkeySelectContext) {
       chrome.storage.session.remove('passkeySelectContext');
       showPasskeySelectPage(passkeySelectContext);

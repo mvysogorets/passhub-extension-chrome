@@ -1,6 +1,6 @@
 'use strict';
 
-//const consoleLog = console.log;
+// const consoleLog = console.log;
 const consoleLog = () => { };
 
 let farewellCount = 0;
@@ -16,6 +16,35 @@ function resolveSelect(answer) {
 }
 
 let deferredMsg = null;
+
+// PassHub answers carrying an error, held back until the popup showing it closes
+let pendingErrors = [];
+
+function deliverPendingErrors() {
+  const errors = pendingErrors;
+  pendingErrors = [];
+  errors.forEach(sendToPasskeyInterceptor);
+}
+
+// Shows message.error in the popup; the message goes to the page when the popup closes.
+function showPasskeyError(message) {
+  pendingErrors.push(message);
+  const context = { error: message.error };
+  const tabId = pendingChoosers.get(message.requestId)?.tabId;
+
+  chrome.storage.session.set({ passkeyErrorContext: context })
+    .then(() => chrome.runtime.sendMessage({ id: 'passkey-error', context })
+      .then(() => chrome.storage.session.remove('passkeyErrorContext')) // an open popup took it
+      .catch(async () => { // no popup open: open it, it reads the stored context
+        const tab = tabId === undefined ? null : await chrome.tabs.get(tabId);
+        await chrome.action.openPopup(tab ? { windowId: tab.windowId } : {});
+      }))
+    .catch(err => { // the popup cannot be shown: do not keep the page waiting
+      consoleLog(err);
+      chrome.storage.session.remove('passkeyErrorContext');
+      deliverPendingErrors();
+    });
+}
 
 function logtime() {
   const today = new Date();
@@ -66,7 +95,12 @@ chrome.runtime.onMessageExternal.addListener((request, sender, sendResponse) => 
   }
 
   if (request.id == 'passkey-create-response' || request.id == 'passkey-get-response') {
-    sendToPasskeyInterceptor(request);
+    if (typeof request.error === 'string' && request.error) {
+      // remember whom to answer now: another chooser may open before the popup closes
+      showPasskeyError({ ...request, requestId: request.requestId || requestId });
+    } else {
+      sendToPasskeyInterceptor(request);
+    }
     /*    
         chrome.runtime.sendMessage(request)
           .catch(err => {
@@ -279,6 +313,11 @@ chrome.runtime.onConnect.addListener((port) => {
       if (msg && Number.isInteger(msg.index)) resolveSelect({ index: msg.index });
     });
     port.onDisconnect.addListener(() => resolveSelect({ cancelled: true }));
+    return;
+  }
+  if (port.name === 'passkey-error') {
+    // popup showing a PassHub error: forward the answer once the popup is gone
+    port.onDisconnect.addListener(deliverPendingErrors);
     return;
   }
   if (port.name !== 'passkey-chooser') return;

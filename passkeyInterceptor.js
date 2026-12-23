@@ -72,26 +72,22 @@
           consoleLog('getClientExtensionResults() called')
           return { credProps: { rk: true } };
         },
-        /*        
-                toJSON() {
-                  return {
-                    id,
-                    rawId: id,
-                    type: 'public-key',
-                    authenticatorAttachment: 'platform',
-                    clientExtensionResults: {},
-                    //            clientExtensionResults: { credProps: { rk: true } },
-                    response: {
-                      clientDataJSON: normalizeBase64Url(r.response.clientDataJSON),
-                      attestationObject: normalizeBase64Url(r.response.attestationObject),
-                      transports: ['internal'],
-                      authenticatorData: normalizeBase64Url(arrayBufferToBase64(authenticatorData)),
-                      publicKey: publicKey ? normalizeBase64Url(arrayBufferToBase64(publicKey)) : undefined,
-                      publicKeyAlgorithm
-                    }
-                  };
-                },
-        */
+        toJSON() {
+          return {
+            id,
+            rawId: id,
+            type: 'public-key',
+            authenticatorAttachment: 'platform',
+            response: {
+              clientDataJSON: r.response.clientDataJSON,
+              attestationObject: r.response.attestationObject,
+              transports: ['internal'],
+              authenticatorData: arrayBufferToBase64(authenticatorData),
+              publicKey: publicKey ? arrayBufferToBase64(publicKey) : undefined,
+              publicKeyAlgorithm
+            }
+          };
+        },
 
         response: {
           clientDataJSON,
@@ -191,7 +187,7 @@
         */
 
 
-        const authenticatorData = new Uint8Array(base64ToArrayBuffer(assertion.authenticatorData));
+        //const authenticatorDataArray = base64ToArrayBuffer(assertion.authenticatorData);
         /*        
                 const clientData = JSON.parse(new TextDecoder().decode(base64ToArrayBuffer(assertion.clientDataJSON)));
         
@@ -217,33 +213,34 @@
                 };
         */
 
-        const credentialIdString = normalizeBase64Url(assertion.credentialId);
+        // const credentialIdString = normalizeBase64Url(assertion.credentialId);
 
         const getResponse = {
-          id: credentialIdString,
-          rawId: base64ToArrayBuffer(normalizeBase64Url(assertion.credentialId)),
+          id: assertion.credentialId,
+          rawId: base64ToArrayBuffer(assertion.credentialId),
           type: 'public-key',
           authenticatorAttachment: "platform",
           getClientExtensionResults() {
-            return {};
+            console.log('getClientExtensionResults called');
+            return publicKey.extensions?.appid ? { appid: false } : {};
           },
           toJSON() {
             return {
-              id: credentialIdString,
-              rawId: credentialIdString,
+              id: assertion.credentialId,
+              rawId: assertion.credentialId,
               response: {
-                clientDataJSON: normalizeBase64Url(assertion.clientDataJSON),
-                authenticatorData: normalizeBase64Url(assertion.authenticatorData),
-                signature: normalizeBase64Url(assertion.signature),
+                clientDataJSON: assertion.clientDataJSON,
+                authenticatorData: assertion.authenticatorData,
+                signature: assertion.signature,
                 userHandle: userHandle ? arrayBufferToBase64(userHandle) : null
               },
               authenticatorAttachment: "platform",
-              clientExtensionResults: {},
+              clientExtensionResults: publicKey.extensions?.appid ? { appid: false } : {},
               type: 'public-key'
             }
           },
           response: {
-            authenticatorData: authenticatorData.buffer,
+            authenticatorData: base64ToArrayBuffer(assertion.authenticatorData),
             clientDataJSON: base64ToArrayBuffer(assertion.clientDataJSON),
             signature: base64ToArrayBuffer(assertion.signature),
             userHandle
@@ -251,6 +248,8 @@
         };
 
         consoleLog('getResponse', getResponse);
+
+        consoleLog('getClientExtensionResults', getResponse.getClientExtensionResults())
         return getResponse;
       }
       /*        
@@ -514,6 +513,8 @@
   }
 
   function normalizeBase64Url(base64) {
+    console.log('normalizeBase64Url', base64);
+    // return base64;
     return base64
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
