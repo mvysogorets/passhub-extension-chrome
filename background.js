@@ -377,6 +377,10 @@ chrome.runtime.onMessage.addListener((extensionMessage, sender, sendResponse) =>
     //message from passkeyBridge, just open popup with passkey page
     consoleLog('background got message from passkeyBridge', extensionMessage);
 
+    if (extensionMessage.data) {
+      extensionMessage.data.origin = sender.origin;
+    }
+
     if (sender.tab?.id !== undefined) {
       pendingChoosers.set(extensionMessage.data.requestId, { tabId: sender.tab.id, frameId: sender.frameId });
     }

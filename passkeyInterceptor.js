@@ -330,7 +330,7 @@
         mode,
         //        passkey: serializePasskeyOptions(options?.publicKey),
         options,
-        origin: window.location.origin
+        //        origin: window.location.origin
       }, '*');
 
       /*
