@@ -56,8 +56,7 @@
       const r = response.response;
       const clientDataJSON = base64ToArrayBuffer(r.response.clientDataJSON);
       const attestationObject = base64ToArrayBuffer(r.response.attestationObject);
-      const id = normalizeBase64Url(r.id);
-
+      const id = r.id;
 
       const { authenticatorData, publicKey, publicKeyAlgorithm } = extractAuthData(attestationObject);
       // PublicKeyCredential look-alike: libraries (e.g. simplewebauthn) call its methods
@@ -385,15 +384,6 @@
     }
 
     return null;
-  }
-
-  function normalizeBase64Url(base64) {
-    console.log('normalizeBase64Url', base64);
-    // return base64;
-    return base64
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
   }
 
 })();
