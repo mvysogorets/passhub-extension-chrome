@@ -1,18 +1,9 @@
 
 /*
-
-Why do we need PasshubTabScript? - because an extension can only send messages to the contentscripts, not to the web page itself
-
+// Why do we need PasshubTabScript? - because the extension can only send messages to the contentscripts, not to the web page itself
 */
 
-// now defined in passkeyBridge
-
-
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    //    consoleLog('passhubTabScript: message');
-    //    consoleLog(message);
-    //    consoleLog('passhubTabScript:  sender');
-    //    consoleLog(sender);
 
     if (message.id === 'request to send') {
         sendResponse({ farewell: "passhubTabScript goodbye" });

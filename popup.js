@@ -825,15 +825,8 @@ function showPage(pageSelector) {
 // Populates and shows the passkey chooser page using the context the background
 // script stashed in chrome.storage.session (see passkey-chooser-context handling
 // in background.js), then shows it instead of the regular lookup flow.
-function showPasskeyChooserPage(message) {
-  // document.body.classList.add('passkey-view');
-  /*
-    document.querySelector('#address').style.display = 'none';
-    document.querySelector('#credit-card').style.display = 'none';
-    document.querySelector('#password-icon').style.display = 'none';
-  */
 
-  // setServerName();
+function showPasskeyChooserPage(message) {
 
   console.log('showPasskeyChooserPage got', message);
 
