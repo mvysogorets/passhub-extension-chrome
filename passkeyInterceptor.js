@@ -43,13 +43,14 @@
         authenticatorSelection: publicKey.authenticatorSelection
           ? JSON.parse(JSON.stringify(publicKey.authenticatorSelection)) : undefined,
         attestation: publicKey.attestation,
-        timeout: publicKey.timeout
+        timeout: publicKey.timeout,
+        extensions: serializeExtensions(publicKey.extensions)
       }
     };
 
     const response = await showPasskeyChooser('create', siteName, userName, serializedOptions);
     if (response?.id === 'passkey-create-response' && !response.response) {
-      throw new DOMException(`PassHub: ${response.error || 'passkey creation failed'}`, 'NotAllowedError');
+      throw new DOMException(`PassHub: ${response.error || 'passkey creation failed'}`, response.errorName || 'NotAllowedError');
     }
     if (response?.id === 'passkey-create-response') {
 
@@ -61,15 +62,17 @@
       const { authenticatorData, publicKey, publicKeyAlgorithm } = extractAuthData(attestationObject);
       // PublicKeyCredential look-alike: libraries (e.g. simplewebauthn) call its methods
 
+      // base64url form, as toJSON() reports it
+      const clientExtensionResults = { credProps: { rk: true }, ...r.clientExtensionResults };
+
       const responseToCreateRequest = {
         id,
         rawId: base64ToArrayBuffer(r.rawId),
         type: 'public-key',
         authenticatorAttachment: 'platform',
         getClientExtensionResults() {
-          // return options.publicKey.extensions?.credProps ? { credProps: { rk: true } } : {};   
           consoleLog('getClientExtensionResults() called')
-          return { credProps: { rk: true } };
+          return decodeExtensionResults(clientExtensionResults);
         },
         toJSON() {
           return {
@@ -77,6 +80,7 @@
             rawId: id,
             type: 'public-key',
             authenticatorAttachment: 'platform',
+            clientExtensionResults,
             response: {
               clientDataJSON: r.response.clientDataJSON,
               attestationObject: r.response.attestationObject,
@@ -159,7 +163,8 @@
           id: arrayBufferToBase64(cred.id),
           type: cred.type
         })),
-        userVerification: publicKey.userVerification || 'preferred'
+        userVerification: publicKey.userVerification || 'preferred',
+        extensions: serializeExtensions(publicKey.extensions)
       }
     };
 
@@ -182,14 +187,20 @@
         const assertion = choice.assertion;
         const userHandle = options?.publicKey?.allowCredentials?.length || !assertion.userHandle ? null : base64ToArrayBuffer(assertion.userHandle);
 
+        // base64url form, as toJSON() reports it
+        const clientExtensionResults = {
+          ...(publicKey.extensions?.appid ? { appid: false } : {}),
+          ...assertion.clientExtensionResults
+        };
+
         const getResponse = {
           id: assertion.credentialId,
           rawId: base64ToArrayBuffer(assertion.credentialId),
           type: 'public-key',
           authenticatorAttachment: "platform",
           getClientExtensionResults() {
-            console.log('getClientExtensionResults called');
-            return publicKey.extensions?.appid ? { appid: false } : {};
+            consoleLog('getClientExtensionResults called');
+            return decodeExtensionResults(clientExtensionResults);
           },
           toJSON() {
             return {
@@ -202,7 +213,7 @@
                 userHandle: userHandle ? arrayBufferToBase64(userHandle) : null
               },
               authenticatorAttachment: "platform",
-              clientExtensionResults: publicKey.extensions?.appid ? { appid: false } : {},
+              clientExtensionResults,
               type: 'public-key'
             }
           },
@@ -221,7 +232,7 @@
       }
     }
 
-    throw new DOMException(`PassHub: ${choice.error || 'passkey authentication failed'}`, 'NotAllowedError');
+    throw new DOMException(`PassHub: ${choice?.error || 'passkey authentication failed'}`, choice?.errorName || 'NotAllowedError');
   }
 
   /**
@@ -305,6 +316,57 @@
 
   function base64ToArrayBuffer(base64string) {
     return Uint8Array.fromBase64(base64string, { alphabet: "base64url" }).buffer;
+  }
+
+  /*
+   * WebAuthn extensions forwarded to PassHub. Only prf is serialized: its BufferSource inputs
+   * become base64url strings (evalByCredential keys already are base64url credential ids).
+   */
+  function serializePrfValues(values) {
+    if (!values || values.first == null) return undefined;
+    const result = { first: arrayBufferToBase64(toArrayBuffer(values.first)) };
+    if (values.second != null) result.second = arrayBufferToBase64(toArrayBuffer(values.second));
+    return result;
+  }
+
+  function serializeExtensions(extensions) {
+    const prf = extensions?.prf;
+    if (!prf) return undefined;
+
+    const serializedPrf = {};
+    const evalValues = serializePrfValues(prf.eval);
+    if (evalValues) serializedPrf.eval = evalValues;
+    if (prf.evalByCredential) {
+      serializedPrf.evalByCredential = {};
+      for (const [credentialId, values] of Object.entries(prf.evalByCredential)) {
+        const serialized = serializePrfValues(values);
+        if (serialized) serializedPrf.evalByCredential[credentialId] = serialized;
+      }
+    }
+    return { prf: serializedPrf };
+  }
+
+  // BufferSource (ArrayBuffer or a view) -> bytes of the view only
+  function toArrayBuffer(source) {
+    if (ArrayBuffer.isView(source)) {
+      return source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength);
+    }
+    return source;
+  }
+
+  // clientExtensionResults as getClientExtensionResults() returns them: prf.results as ArrayBuffers
+  function decodeExtensionResults(results) {
+    const decoded = { ...results };
+    if (results.prf) {
+      decoded.prf = { ...results.prf };
+      if (results.prf.results) {
+        decoded.prf.results = { first: base64ToArrayBuffer(results.prf.results.first) };
+        if (results.prf.results.second) {
+          decoded.prf.results.second = base64ToArrayBuffer(results.prf.results.second);
+        }
+      }
+    }
+    return decoded;
   }
 
 
