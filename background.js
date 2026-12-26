@@ -101,13 +101,6 @@ chrome.runtime.onMessageExternal.addListener((request, sender, sendResponse) => 
     } else {
       sendToPasskeyInterceptor(request);
     }
-    /*    
-        chrome.runtime.sendMessage(request)
-          .catch(err => {
-            consoleLog('catch 81');
-            consoleLog(err);
-          })
-    */
     sendResponse({ farewell: `goodbye ${request.id} ${farewellCount}` });
     return;
   }
